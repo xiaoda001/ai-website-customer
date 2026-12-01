@@ -277,9 +277,21 @@ export function useAdminDashboard() {
     }
   }
 
+  async function renameDocument(id: string, displayName: string) {
+    const result = await request(`/api/admin/documents/${id}/display-name`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ display_name: displayName }),
+    });
+    setDocs((current) => current.map((document) =>
+      document.id === id ? { ...document, display_name: result.display_name } : document,
+    ));
+    setNotice("显示名称已保存");
+  }
+
   async function retryDocument(document: DocumentRecord) {
     setBusy(true);
-    setNotice("正在提交重试任务：" + document.filename);
+    setNotice("正在提交重试任务：" + document.display_name);
     try {
       const result = await request(`/api/admin/documents/${document.id}/retry`, { method: "POST" });
       setWatchedDocumentIds((current) =>
@@ -468,7 +480,7 @@ export function useAdminDashboard() {
   }
 
   async function removeDoc(document: DocumentRecord) {
-    if (!confirm(`确定删除“${document.title}”及其索引吗？`)) return;
+    if (!confirm(`确定删除“${document.display_name}”及其索引吗？`)) return;
 
     try {
       await request(`/api/admin/documents/${document.id}`, {
@@ -489,7 +501,7 @@ export function useAdminDashboard() {
         await request(`/api/admin/documents/${document.id}`, { method: "DELETE" });
         deleted += 1;
       } catch {
-        failed.push(document.title);
+        failed.push(document.display_name);
       }
     }
     if (failed.length === 0) {
@@ -501,10 +513,10 @@ export function useAdminDashboard() {
   }
 
   async function activateDocumentVersion(document: DocumentRecord) {
-    if (!confirm(`将“${document.title}”第 ${document.version_number} 版设为当前版本？`)) return;
+    if (!confirm(`将“${document.display_name}”第 ${document.version_number} 版设为当前版本？`)) return;
     try {
       await request(`/api/admin/documents/${document.id}/activate`, { method: "POST" });
-      setNotice(`已将“${document.title}”切换为当前版本`);
+      setNotice(`已将“${document.display_name}”切换为当前版本`);
       await load();
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "版本切换失败");
@@ -591,6 +603,7 @@ export function useAdminDashboard() {
     observability,
     observabilitySection,
     reindex,
+    renameDocument,
     removeDoc,
     removeDocs,
     retryDocument,

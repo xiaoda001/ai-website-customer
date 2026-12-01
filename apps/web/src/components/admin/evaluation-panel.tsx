@@ -303,7 +303,7 @@ export function EvaluationPanel({
                   <select className="role-select" defaultValue={newCaseType === "single_hop" ? "" : []} key={newCaseType} multiple={newCaseType === "multi_hop"} name="expected_document_ids" required>
                     {newCaseType === "single_hop" && <option disabled value="">选择资料</option>}
                     {readyDocs.map((document) => (
-                      <option key={document.id} value={document.id}>{document.title} · {document.classification}</option>
+                      <option key={document.id} value={document.id}>{document.display_name} · {document.classification}</option>
                     ))}
                   </select>
                 </label>}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { ChangeEvent } from "react";
+import type { ChangeEvent, FormEvent } from "react";
 import type {
   DocumentClassification,
   DocumentRecord,
@@ -30,8 +30,8 @@ function fileDetail(filename: string) {
   return localizedManualNames[filename] ? "产品手册文件（Markdown）" : filename;
 }
 
-function documentTitle(document: DocumentRecord) {
-  return localizedManualNames[document.filename] ?? document.title;
+function documentFormat(filename: string) {
+  return filename.match(/\.([^.]+)$/)?.[1]?.toUpperCase() ?? "文件";
 }
 
 function formatDocumentTime(value: string) {
@@ -69,6 +69,7 @@ export function DocumentsPanel({
   onActivateVersion,
   onRetry,
   onPreview,
+  onRename,
   onClearNotice,
   onReload,
   onReindex,
@@ -83,6 +84,7 @@ export function DocumentsPanel({
   onActivateVersion: (document: DocumentRecord) => void;
   onRetry: (document: DocumentRecord) => void;
   onPreview: (id: string) => Promise<{ content: string; truncated: boolean }>;
+  onRename: (id: string, name: string) => Promise<void>;
   onClearNotice: () => void;
   onReload: () => void;
   onReindex: () => void;
@@ -99,6 +101,10 @@ export function DocumentsPanel({
   const [previewLoading, setPreviewLoading] = useState(false);
   const [previewError, setPreviewError] = useState("");
   const [previewTruncated, setPreviewTruncated] = useState(false);
+  const [editingDocumentId, setEditingDocumentId] = useState<string | null>(null);
+  const [displayName, setDisplayName] = useState("");
+  const [renameError, setRenameError] = useState("");
+  const [renaming, setRenaming] = useState(false);
   const previewRequestId = useRef(0);
   const [selectedDocumentIds, setSelectedDocumentIds] = useState<string[]>([]);
   const uploadingRef = useRef(false);
@@ -165,6 +171,27 @@ export function DocumentsPanel({
       setPreviewError(error instanceof Error ? error.message : "读取资料失败");
     } finally {
       if (previewRequestId.current === requestId) setPreviewLoading(false);
+    }
+  }
+
+  function startRename(document: DocumentRecord) {
+    setDisplayName(document.display_name);
+    setRenameError("");
+    setEditingDocumentId(document.id);
+  }
+
+  async function saveDisplayName(event: FormEvent<HTMLFormElement>, id: string) {
+    event.preventDefault();
+    if (renaming) return;
+    setRenameError("");
+    setRenaming(true);
+    try {
+      await onRename(id, displayName.trim());
+      setEditingDocumentId(null);
+    } catch (error) {
+      setRenameError(error instanceof Error ? error.message : "保存名称失败");
+    } finally {
+      setRenaming(false);
     }
   }
 
@@ -402,8 +429,8 @@ export function DocumentsPanel({
           <section aria-labelledby="document-preview-title" aria-modal="true" className="trace-modal document-preview-modal" role="dialog">
             <header className="trace-modal-heading">
               <div>
-                <h2 id="document-preview-title">{documentTitle(previewDocument)}</h2>
-                <p>{fileDetail(previewDocument.filename)} · 第 {previewDocument.version_number} 版</p>
+                <h2 id="document-preview-title">{previewDocument.display_name}</h2>
+                <p>{documentFormat(previewDocument.filename)} · 第 {previewDocument.version_number} 版</p>
               </div>
               <button aria-label="关闭预览" className="upload-modal-close" onClick={() => { previewRequestId.current += 1; setPreviewDocument(null); }} type="button">×</button>
             </header>
@@ -516,7 +543,7 @@ export function DocumentsPanel({
                   <td>
                     <label className="document-select-label">
                       <input
-                        aria-label={`选择${documentTitle(document)}`}
+                        aria-label={`选择${document.display_name}`}
                       checked={validSelectedIds.includes(document.id)}
                         disabled={bulkDeleting || ["processing", "deleting"].includes(document.status)}
                         onChange={(event) => {
@@ -530,8 +557,32 @@ export function DocumentsPanel({
                     </label>
                   </td>
                   <td>
-                    <button className="document-title-preview" onClick={() => void openPreview(document)} type="button">{documentTitle(document)}</button>
-                    <small>{fileDetail(document.filename)}</small>
+                    {editingDocumentId === document.id ? (
+                      <form
+                        className="document-rename-form"
+                        onKeyDown={(event) => {
+                          if (event.key === "Escape" && !renaming) setEditingDocumentId(null);
+                        }}
+                        onSubmit={(event) => void saveDisplayName(event, document.id)}
+                      >
+                        <input
+                          aria-label="显示名称"
+                          autoFocus
+                          disabled={renaming}
+                          maxLength={200}
+                          onChange={(event) => setDisplayName(event.currentTarget.value)}
+                          required
+                          type="text"
+                          value={displayName}
+                        />
+                        <button className="text-action" disabled={renaming || !displayName.trim()} type="submit">保存</button>
+                        <button className="text-action" disabled={renaming} onClick={() => setEditingDocumentId(null)} type="button">取消</button>
+                        {renameError && <small className="error-text" role="alert">{renameError}</small>}
+                      </form>
+                    ) : (
+                      <button className="document-title-preview" onClick={() => void openPreview(document)} type="button">{document.display_name}</button>
+                    )}
+                    <small>{documentFormat(document.filename)}</small>
                     <small>
                       {document.status === "ready"
                         ? document.is_current ? "当前版本" : "历史版本"
@@ -577,6 +628,14 @@ export function DocumentsPanel({
                     )}
                   </td>
                   <td>
+                    <button
+                      className="text-action"
+                      disabled={renaming || editingDocumentId === document.id || document.status === "deleting"}
+                      onClick={() => startRename(document)}
+                      type="button"
+                    >
+                      修改名称
+                    </button>{" "}
                     {document.status === "failed" && (
                       <button
                         className="text-action"

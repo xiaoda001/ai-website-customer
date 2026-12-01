@@ -1,6 +1,7 @@
 export type DocumentRecord = {
   id: string;
   title: string;
+  display_name: string;
   filename: string;
   classification: string;
   status: string;

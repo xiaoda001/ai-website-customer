@@ -77,6 +77,7 @@ export default function AdminPage() {
               onActivateVersion={(document) => void dashboard.activateDocumentVersion(document)}
               onRetry={(document) => void dashboard.retryDocument(document)}
               onPreview={dashboard.getDocumentPreview}
+              onRename={dashboard.renameDocument}
               onClearNotice={() => dashboard.setNotice("")}
               onReload={() => void dashboard.load()}
               onReindex={() => void dashboard.reindex()}

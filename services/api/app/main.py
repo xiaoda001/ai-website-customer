@@ -81,6 +81,7 @@ def init_db() -> None:
         CREATE INDEX IF NOT EXISTS login_attempts_updated_idx ON login_attempts(updated_at);
         CREATE TABLE IF NOT EXISTS documents (
           id UUID PRIMARY KEY DEFAULT gen_random_uuid(), title TEXT NOT NULL, filename TEXT NOT NULL,
+          display_name TEXT,
           classification TEXT NOT NULL CHECK (classification IN ('public','internal','confidential')),
           status TEXT NOT NULL DEFAULT 'processing', source_path TEXT NOT NULL,
           stage TEXT NOT NULL DEFAULT 'uploaded', content_sha256 TEXT, attempt_count INTEGER NOT NULL DEFAULT 0,
@@ -229,6 +230,7 @@ def init_db() -> None:
         db.execute("CREATE INDEX IF NOT EXISTS model_calls_evaluation_case_idx ON model_calls(evaluation_case_run_id,created_at)")
         db.execute("UPDATE evaluation_runs SET status='failed',error='服务重启，评测任务已中断' WHERE status='running'")
         db.execute("ALTER TABLE documents ADD COLUMN IF NOT EXISTS stage TEXT NOT NULL DEFAULT 'uploaded'")
+        db.execute("ALTER TABLE documents ADD COLUMN IF NOT EXISTS display_name TEXT")
         db.execute("ALTER TABLE documents ADD COLUMN IF NOT EXISTS content_sha256 TEXT")
         db.execute("ALTER TABLE documents ADD COLUMN IF NOT EXISTS attempt_count INTEGER NOT NULL DEFAULT 0")
         db.execute("ALTER TABLE documents ADD COLUMN IF NOT EXISTS source_key TEXT")
@@ -1547,13 +1549,59 @@ def set_user_role(user_id: str, role: str, actor: Annotated[dict[str, Any], Depe
     return {"ok": True}
 
 
+DOCUMENT_SCOPE_PREFIX = re.compile(
+    r"^(?:公开|内部|机密|PUBLIC|INTERNAL|CONFIDENTIAL)"
+    r"(?:\s*[-_‐‑–—:：]\s*(?:\d+\s*[-_‐‑–—:：]\s*)?|\s+|$)",
+    re.IGNORECASE,
+)
+LOCALIZED_MANUAL_NAMES = {
+    "PUBLIC-29-R1-product-manual.md": "R1 室内配送机器人产品手册",
+    "PUBLIC-30-C3-product-manual.md": "C3 室内洗地机器人产品手册",
+    "PUBLIC-31-X1-product-manual.md": "X1 室内清洁机器人产品手册",
+}
+
+
+def clean_document_display_name(value: str) -> str:
+    name = value.strip()
+    while prefix := DOCUMENT_SCOPE_PREFIX.match(name):
+        name = name[prefix.end():].lstrip()
+    return name
+
+
+class DocumentDisplayNameInput(BaseModel):
+    display_name: str
+
+
 @app.get("/api/admin/documents", tags=["knowledge"])
 def list_documents(_: Annotated[dict[str, Any], Depends(require_admin)]):
     with connect() as db:
-        rows = db.execute("""SELECT id,title,filename,classification,status,stage,attempt_count,chunk_count,
+        rows = db.execute("""SELECT id,title,display_name,filename,classification,status,stage,attempt_count,chunk_count,
             error,created_at,source_created_at,source_modified_at,version_number,is_current
             FROM documents ORDER BY created_at DESC""").fetchall()
-    return {"documents": [{**dict(row), "id": str(row["id"])} for row in rows]}
+    return {"documents": [
+        {
+            **dict(row),
+            "id": str(row["id"]),
+            "display_name": row["display_name"] or clean_document_display_name(
+                LOCALIZED_MANUAL_NAMES.get(row["filename"], row["title"])
+            ) or "未命名资料",
+        }
+        for row in rows
+    ]}
+
+
+@app.patch("/api/admin/documents/{document_id}/display-name", tags=["knowledge"])
+def rename_document(document_id: uuid.UUID, payload: DocumentDisplayNameInput,
+                    _: Annotated[dict[str, Any], Depends(require_admin)]):
+    name = clean_document_display_name(payload.display_name)
+    if not name or len(name) > 200 or any(ord(char) < 32 or ord(char) == 127 for char in name):
+        raise HTTPException(422, "请输入 1 到 200 个字符的有效显示名称")
+    with connect() as db:
+        row = db.execute("""UPDATE documents SET display_name=%s WHERE id=%s AND status<>'deleting'
+            RETURNING id,display_name""", (name, document_id)).fetchone()
+    if not row:
+        raise HTTPException(404, "资料不存在或正在删除")
+    return {"id": str(row["id"]), "display_name": row["display_name"]}
 
 
 @app.get("/api/admin/documents/{document_id}/preview", tags=["knowledge"])

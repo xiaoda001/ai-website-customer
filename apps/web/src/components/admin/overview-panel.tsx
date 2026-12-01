@@ -61,9 +61,9 @@ export function OverviewPanel({
             <div className="mini-row" key={document.id}>
               <span className="doc-symbol">▤</span>
               <div>
-                <b>{document.title}</b>
+                <b>{document.display_name}</b>
                 <small>
-                  {document.filename} · {document.chunk_count} 个片段
+                  {document.chunk_count} 个片段
                 </small>
               </div>
               <span className={`pill ${document.status}`}>
