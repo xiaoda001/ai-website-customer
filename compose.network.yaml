@@ -1,0 +1,10 @@
+services:
+  api:
+    networks:
+      - default
+      - data
+
+networks:
+  data:
+    external: true
+    name: ai-website-data
