@@ -841,8 +841,16 @@ def query_terms(query: str) -> list[str]:
     return unique[:24]
 
 
-def qdrant_request(method: str, path: str, body: dict[str, Any] | None = None) -> dict[str, Any]:
-    response = httpx.request(method, f"{settings.effective_qdrant_url.rstrip('/')}{path}", json=body, timeout=30)
+def qdrant_request(method: str, path: str, body: dict[str, Any] | None = None,
+                   *, timeout: float = 30) -> dict[str, Any]:
+    api_key = settings.qdrant_api_key.get_secret_value()
+    response = httpx.request(
+        method,
+        f"{settings.effective_qdrant_url.rstrip('/')}{path}",
+        headers={"api-key": api_key} if api_key else None,
+        json=body,
+        timeout=timeout,
+    )
     response.raise_for_status()
     return response.json() if response.content else {}
 
@@ -1428,9 +1436,8 @@ def health_check() -> JSONResponse:
     except Exception:
         dependencies["postgres"] = {"status": "unavailable"}
     try:
-        result = httpx.get(f"{settings.effective_qdrant_url.rstrip('/')}/", timeout=3)
-        result.raise_for_status()
-        dependencies["qdrant"] = {"status": "ok", "version": result.json().get("version", "unknown")}
+        result = qdrant_request("GET", "/", timeout=3)
+        dependencies["qdrant"] = {"status": "ok", "version": result.get("version", "unknown")}
     except Exception:
         dependencies["qdrant"] = {"status": "unavailable"}
     healthy = all(item["status"] == "ok" for item in dependencies.values())

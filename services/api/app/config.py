@@ -1,6 +1,7 @@
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -10,6 +11,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[3]
 class Settings(BaseSettings):
     database_url: str
     qdrant_url: str
+    qdrant_api_key: SecretStr = SecretStr("")
     containerized: bool = False
     qdrant_collection: str = "yunji_knowledge_semantic_v1"
     # Embedding and reranking can use providers independent from the chat LLM.
