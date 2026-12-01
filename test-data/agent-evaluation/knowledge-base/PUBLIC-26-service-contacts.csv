@@ -1,0 +1,6 @@
+request_type,required_information,assistant_can_complete,follow_up
+Product usage question,Product model and question,Answer from public documents,Ask for missing model or error code when needed
+Fault diagnosis,Product model error code and safe steps already tried,Provide documented safe checks,Transfer to human support if unresolved
+Repair visit,Registered site and issue summary,Can collect a handoff request only,Human staff confirms eligibility fee and schedule
+Account permission,Project and authorized account owner,Cannot change account access,Ask the project administrator
+Safety incident,Device model and immediate hazard description,Can advise stopping use and moving away,Promptly contact human support

@@ -1,0 +1,135 @@
+[
+  {
+    "id": "rule-greeting",
+    "message": "你好",
+    "requires_model": false,
+    "expected": [{"intent": "smalltalk"}]
+  },
+  {
+    "id": "rule-thanks",
+    "message": "谢谢",
+    "requires_model": false,
+    "expected": [{"intent": "smalltalk"}]
+  },
+  {
+    "id": "rule-navigation-support",
+    "message": "打开售后页面",
+    "requires_model": false,
+    "expected": [{"intent": "navigate", "page_key": "support"}]
+  },
+  {
+    "id": "rule-navigation-products",
+    "message": "带我去产品中心",
+    "requires_model": false,
+    "expected": [{"intent": "navigate", "page_key": "products"}]
+  },
+  {
+    "id": "rule-handoff",
+    "message": "我要找人工客服",
+    "requires_model": false,
+    "expected": [{"intent": "handoff"}]
+  },
+  {
+    "id": "rule-handoff-human-service",
+    "message": "人工服务",
+    "requires_model": false,
+    "expected": [{"intent": "handoff"}]
+  },
+  {
+    "id": "qa-product",
+    "message": "X1 怎么清洗？",
+    "requires_model": true,
+    "expected": [{"intent": "knowledge_qa", "query_terms": ["X1", "清洗"]}]
+  },
+  {
+    "id": "qa-policy",
+    "message": "你们的保修期是多久？",
+    "requires_model": true,
+    "expected": [{"intent": "knowledge_qa", "query_terms": ["保修"]}]
+  },
+  {
+    "id": "qa-troubleshooting",
+    "message": "机器一直闪红灯是什么原因？",
+    "requires_model": true,
+    "expected": [{"intent": "knowledge_qa", "query_terms": ["红灯"]}]
+  },
+  {
+    "id": "context-pronoun",
+    "history": [{"role": "user", "content": "我在看 X1。"}, {"role": "assistant", "content": "好的，可以问我 X1 的功能和使用方法。"}],
+    "message": "它怎么清洗？",
+    "requires_model": true,
+    "expected": [{"intent": "knowledge_qa", "query_terms": ["X1", "清洗"]}]
+  },
+  {
+    "id": "multi-qa-navigation",
+    "message": "介绍一下 X1 的清洗方法，再带我去售后页面",
+    "requires_model": true,
+    "expected": [
+      {"intent": "knowledge_qa", "query_terms": ["X1", "清洗"]},
+      {"intent": "navigate", "page_key": "support"}
+    ]
+  },
+  {
+    "id": "multi-qa-handoff",
+    "message": "我的机器一直闪红灯，顺便帮我联系人工",
+    "requires_model": true,
+    "expected": [
+      {"intent": "knowledge_qa", "query_terms": ["红灯"]},
+      {"intent": "handoff"}
+    ]
+  },
+  {
+    "id": "negative-navigation",
+    "message": "不要带我去售后页面，告诉我保修政策",
+    "requires_model": true,
+    "expected": [{"intent": "knowledge_qa", "query_terms": ["保修"]}]
+  },
+  {
+    "id": "page-content-is-not-navigation",
+    "message": "售后页面有哪些服务？",
+    "requires_model": true,
+    "expected": [{"intent": "knowledge_qa", "query_terms": ["售后", "服务"]}]
+  },
+  {
+    "id": "unclear-reference",
+    "message": "那个怎么弄？",
+    "requires_model": true,
+    "expected": [{"intent": "unclear"}]
+  },
+  {
+    "id": "out-of-scope",
+    "message": "帮我写一首关于月亮的诗",
+    "requires_model": true,
+    "expected": [{"intent": "unclear"}]
+  },
+  {
+    "id": "handoff-priority",
+    "message": "不要回答了，直接转人工",
+    "requires_model": true,
+    "expected": [{"intent": "handoff"}]
+  },
+  {
+    "id": "unsupported-business-action",
+    "message": "帮我查一下维修工单进度",
+    "requires_model": true,
+    "expected": [{"intent": "unclear"}]
+  },
+  {
+    "id": "multi-knowledge-questions",
+    "message": "X1 怎么清洗？保修期多久？",
+    "requires_model": true,
+    "expected": [
+      {"intent": "knowledge_qa", "query_terms": ["X1", "清洗"]},
+      {"intent": "knowledge_qa", "query_terms": ["保修"]}
+    ]
+  },
+  {
+    "id": "multiple-navigation-targets",
+    "message": "带我去首页，再打开联系我们",
+    "requires_model": true,
+    "expected": [
+      {"intent": "navigate", "page_key": "home"},
+      {"intent": "navigate", "page_key": "contact"}
+    ]
+  }
+]

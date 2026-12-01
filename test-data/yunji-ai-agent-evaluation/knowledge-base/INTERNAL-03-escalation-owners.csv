@@ -1,0 +1,6 @@
+issue_group,first_owner,escalation_trigger,internal_action
+Network or cloud offline,Deployment support,Public checks completed and still offline,Ask site IT to verify network isolation
+R1 motion or sensor fault,Robot support,E12 repeats after the documented safe check,Stop operation and attach fault evidence
+C3 cleaning fault,Cleaning equipment support,C12 repeats after safe visual check,Do not request powered cleaning or disassembly
+Warranty eligibility,Service operations,Proof of purchase or acceptance record is missing,Have authorized staff review the contract
+Safety incident,On-call supervisor,Smoke heat swelling injury or fire risk,Prioritize safety and escalate immediately

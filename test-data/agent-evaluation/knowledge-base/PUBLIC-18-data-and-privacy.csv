@@ -1,0 +1,6 @@
+data_type,example,customer_chat_rule,retention_or_access
+Account credential,Password or one-time code,Do not request or paste into chat,Not needed for support
+Device identifier,Model and serial number,Share only through the designated support form,Used to locate the registered device
+Fault evidence,Error code and device status photo,Remove faces, badges, addresses and unrelated screens,Used for troubleshooting
+Payment data,Bank card or payment password,Never request it in support chat,Not needed for support
+Conversation transcript,Messages exchanged with the service assistant,May be stored in the service session,Session memory expires after the configured period

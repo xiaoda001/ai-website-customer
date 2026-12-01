@@ -1,0 +1,17 @@
+[
+  {
+    "title": "扫地机器人",
+    "desc": "智能规划清洁路线，日常地面清洁轻松完成。",
+    "image": "/products/robot-vacuum.png"
+  },
+  {
+    "title": "洗地机",
+    "desc": "吸拖洗一步完成，让顽固污渍也能轻松应对。",
+    "image": "/products/floor-washer.png"
+  },
+  {
+    "title": "吸尘器",
+    "desc": "轻巧灵活，照顾地板、家具与家中每个角落。",
+    "image": "/products/stick-vacuum.png"
+  }
+]

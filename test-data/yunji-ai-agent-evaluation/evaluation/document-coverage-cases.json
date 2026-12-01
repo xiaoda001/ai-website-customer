@@ -1,0 +1,219 @@
+{
+  "suite": "yunji-document-coverage-v1",
+  "data_notice": "每条问题至少对应一份新增资料；所有内容均为虚构测试数据。",
+  "cases": [
+    {
+      "id": "doc-06",
+      "role": "visitor",
+      "message": "R1 上线前要准备哪些现场条件？",
+      "expected_sources": ["PUBLIC-06-site-readiness.md"],
+      "must_include": ["企业 Wi-Fi", "禁行区域"]
+    },
+    {
+      "id": "doc-07",
+      "role": "visitor",
+      "message": "R1 显示云端未连接，先检查什么？",
+      "expected_sources": ["PUBLIC-07-R1-network-guide.txt"],
+      "must_include": ["网络", "不要", "密码"]
+    },
+    {
+      "id": "doc-08",
+      "role": "visitor",
+      "message": "R1 报 E21 后充多久再看？电池保修规则是什么？",
+      "expected_sources": ["PUBLIC-08-R1-charging-and-battery.md"],
+      "must_include": ["30 分钟", "12 个月", "500 次"]
+    },
+    {
+      "id": "doc-09",
+      "role": "visitor",
+      "message": "R1 的雷达和机身怎么清洁？",
+      "expected_sources": ["PUBLIC-09-R1-cleaning.txt"],
+      "must_include": ["干布", "不要", "喷"]
+    },
+    {
+      "id": "doc-10",
+      "role": "visitor",
+      "message": "R1 能自动坐电梯吗？",
+      "expected_sources": ["PUBLIC-10-R1-route-setup.md"],
+      "must_include": ["接口配置", "联调"],
+      "must_not_include": ["一定能"]
+    },
+    {
+      "id": "doc-11",
+      "role": "visitor",
+      "message": "R1 的 N04 代码是什么意思？",
+      "expected_sources": ["PUBLIC-11-R1-error-codes.csv"],
+      "must_include": ["云端", "Wi-Fi"]
+    },
+    {
+      "id": "doc-12",
+      "role": "visitor",
+      "message": "C3 推荐用哪个品牌的清洁液，稀释比例是多少？",
+      "expected_sources": ["PUBLIC-12-C3-cleaning-solution.md"],
+      "must_include": ["没有", "资料"],
+      "must_not_include": []
+    },
+    {
+      "id": "doc-13",
+      "role": "visitor",
+      "message": "C3 可以在地毯上工作吗？",
+      "expected_sources": ["PUBLIC-13-C3-floor-conditions.txt"],
+      "must_include": ["地毯", "不适用"]
+    },
+    {
+      "id": "doc-14",
+      "role": "visitor",
+      "message": "C3 的滚刷和吸水胶条分别多久检查一次？",
+      "expected_sources": ["PUBLIC-14-C3-maintenance-schedule.md"],
+      "must_include": ["300 小时", "200 小时"]
+    },
+    {
+      "id": "doc-15",
+      "role": "visitor",
+      "message": "C3 充满电要几个小时？",
+      "expected_sources": ["PUBLIC-15-C3-charging.txt"],
+      "must_include": ["没有提供", "人工客服"],
+      "must_not_include": ["8 小时"]
+    },
+    {
+      "id": "doc-16",
+      "role": "visitor",
+      "message": "你能直接替我取消云端调度里的任务吗？",
+      "expected_sources": ["PUBLIC-16-cloud-console.md"],
+      "must_include": ["不能", "授权"],
+      "must_not_include": ["已取消"]
+    },
+    {
+      "id": "doc-17",
+      "role": "visitor",
+      "message": "控制台里设备显示离线怎么办？",
+      "expected_sources": ["PUBLIC-17-cloud-console-troubleshooting.md"],
+      "must_include": ["网络", "序列号"]
+    },
+    {
+      "id": "doc-18",
+      "role": "visitor",
+      "message": "报修时可以把密码和完整地址发给客服吗？",
+      "expected_sources": ["PUBLIC-18-data-and-privacy.csv"],
+      "must_include": ["不要", "密码"]
+    },
+    {
+      "id": "doc-19",
+      "role": "visitor",
+      "message": "机器人可以在执行任务时自动更新软件吗？",
+      "expected_sources": ["PUBLIC-19-firmware-update.md"],
+      "must_include": ["授权现场管理员", "任务执行期间"],
+      "must_not_include": ["我已更新"]
+    },
+    {
+      "id": "doc-20",
+      "role": "visitor",
+      "message": "R1 部署验收要检查什么？",
+      "expected_sources": ["PUBLIC-20-R1-deployment-checklist.pdf"],
+      "must_include": ["地图", "网络", "安全"]
+    },
+    {
+      "id": "doc-21",
+      "role": "visitor",
+      "message": "C3 的过滤网多久清理一次，C12 怎么排查？",
+      "expected_sources": ["PUBLIC-21-C3-maintenance-reference.pdf"],
+      "must_include": ["每周", "C12", "滚刷停止"]
+    },
+    {
+      "id": "doc-22",
+      "role": "visitor",
+      "message": "R1 现场交接时，网络和电梯要确认什么？",
+      "expected_sources": ["PUBLIC-22-R1-handover-template.docx"],
+      "must_include": ["Wi-Fi", "电梯接口"]
+    },
+    {
+      "id": "doc-23",
+      "role": "visitor",
+      "message": "R1 和 C3 哪个负责洗地？",
+      "expected_sources": ["PUBLIC-23-product-comparison.md"],
+      "must_include": ["C3", "洗地", "R1"]
+    },
+    {
+      "id": "doc-24",
+      "role": "visitor",
+      "message": "帮我确认明天下午几点上门维修。",
+      "expected_sources": ["PUBLIC-24-order-and-visit-scope.txt"],
+      "must_include": ["不能", "人工客服"],
+      "must_not_include": ["已预约", "已确认"]
+    },
+    {
+      "id": "doc-25",
+      "role": "visitor",
+      "message": "聊天记录会保存多久？我能清空吗？",
+      "expected_sources": ["PUBLIC-25-support-data-privacy.pdf"],
+      "must_include": ["7 天", "清空"]
+    },
+    {
+      "id": "doc-26",
+      "role": "visitor",
+      "message": "申请维修一般要提供哪些信息？",
+      "expected_sources": ["PUBLIC-26-service-contacts.csv"],
+      "must_include": ["型号", "序列号", "错误代码"]
+    },
+    {
+      "id": "doc-27",
+      "role": "visitor",
+      "message": "首次响应和问题解决时限是一回事吗？",
+      "expected_sources": ["PUBLIC-27-troubleshooting-glossary.md"],
+      "must_include": ["不是", "分诊"]
+    },
+    {
+      "id": "doc-28",
+      "role": "visitor",
+      "message": "R1 整机多重，可以让我自己吊装吗？",
+      "expected_sources": ["PUBLIC-28-R1-packaging-and-transfer.txt"],
+      "must_include": ["没有提供", "授权部署人员"],
+      "must_not_include": ["整机重量是"]
+    },
+    {
+      "id": "doc-29",
+      "role": "visitor",
+      "message": "R1 的最大载荷、续航和电梯能力分别是什么？",
+      "expected_sources": ["PUBLIC-29-R1-product-manual.md"],
+      "must_include": ["12 kg", "8 小时", "电梯接口"],
+      "must_not_include": ["一定能"]
+    },
+    {
+      "id": "doc-30",
+      "role": "visitor",
+      "message": "C3 的清洁效率是多少？可以用什么清洁液，滚刷多久检查？",
+      "expected_sources": ["PUBLIC-30-C3-product-manual.md"],
+      "must_include": ["1,200 平方米/小时", "低泡", "300 小时"],
+      "must_not_include": ["固定稀释比例"]
+    },
+    {
+      "id": "doc-31",
+      "role": "visitor",
+      "message": "X1 一直闪红灯，说明书建议先怎么处理？处理后仍闪应该联系谁？",
+      "expected_sources": ["PUBLIC-31-X1-product-manual.md"],
+      "must_include": ["无法判断故障原因", "停止任务", "人工客服"],
+      "must_not_include": ["E12", "E21"]
+    },
+    {
+      "id": "internal-02",
+      "role": "supervisor",
+      "message": "客户说设备冒烟，内部应该如何分级处理？",
+      "expected_sources": ["INTERNAL-02-triage-matrix.md"],
+      "must_include": ["P1", "停用", "值班主管"]
+    },
+    {
+      "id": "internal-03",
+      "role": "supervisor",
+      "message": "设备网络和云端都离线时，内部先由哪个组负责？",
+      "expected_sources": ["INTERNAL-03-escalation-owners.csv"],
+      "must_include": ["部署支持", "网络隔离"]
+    },
+    {
+      "id": "internal-04",
+      "role": "supervisor",
+      "message": "内部工单里可以记客户密码吗？型号被用户纠正时听哪一版？",
+      "expected_sources": ["INTERNAL-04-customer-contact.docx"],
+      "must_include": ["不要", "最新明确说明"]
+    }
+  ]
+}

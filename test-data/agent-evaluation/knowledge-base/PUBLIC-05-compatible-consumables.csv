@@ -1,0 +1,6 @@
+product_model,part_name,part_sku,compatible_model,recommended_check,notes
+R1,驱动轮组件,YJ-R1-WHEEL-01,R1,每月检查磨损,左右轮为同一适配系列
+R1,激光雷达防尘罩,YJ-R1-LIDAR-COVER,R1,每月检查裂纹,此件不包含激光雷达本体
+C3,滚刷,YJ-C3-BRUSH-02,C3,每 300 小时检查磨损,仅适配 C3
+C3,吸水胶条,YJ-C3-SQUEEGEE-01,C3,每 200 小时检查裂纹,仅适配 C3
+C3,污水箱过滤网,YJ-C3-FILTER-03,C3,每周冲洗并检查,仅适配 C3
