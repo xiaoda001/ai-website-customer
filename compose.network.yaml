@@ -7,4 +7,4 @@ services:
 networks:
   data:
     external: true
-    name: ai-website-data
+    name: 1panel-network
