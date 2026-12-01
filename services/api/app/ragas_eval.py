@@ -61,8 +61,34 @@ def build_ragas_metrics(
                 completion_text=completion,
                 error_code=None if response.status_code < 400 else f"http_{response.status_code}",
             )
+            request.extensions["ragas_recorded"] = True
 
-        return httpx.Client(event_hooks={"request": [on_request], "response": [on_response]})
+        class TrackedClient(httpx.Client):
+            def send(self, request: httpx.Request, **kwargs: Any) -> httpx.Response:
+                try:
+                    return super().send(request, **kwargs)
+                except Exception as error:
+                    if not request.extensions.get("ragas_recorded"):
+                        try:
+                            request_data = json.loads(request.content.decode("utf-8"))
+                        except (UnicodeDecodeError, json.JSONDecodeError):
+                            request_data = {}
+                        messages = request_data.get("messages", [])
+                        prompt_text = json.dumps(messages, ensure_ascii=False) if messages else request.content.decode("utf-8", errors="replace")
+                        model = str(request_data.get("model") or (llm_model if stage == "evaluation_judge" else embedding_model))
+                        record_call(
+                            stage=stage,
+                            model=model,
+                            base_url=base_url,
+                            started=request.extensions.get("ragas_started", time.perf_counter()),
+                            status="failed",
+                            prompt_text=prompt_text,
+                            error_code=type(error).__name__,
+                        )
+                        request.extensions["ragas_recorded"] = True
+                    raise
+
+        return TrackedClient(event_hooks={"request": [on_request], "response": [on_response]})
 
     judge_client = OpenAI(
         api_key=llm_api_key,

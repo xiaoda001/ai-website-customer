@@ -33,6 +33,7 @@ export type AdminUser = {
 
 export type EvaluationCase = {
   id?: string;
+  case_run_id?: string;
   dataset_version?: string;
   query: string;
   expected_title: string;
@@ -47,12 +48,41 @@ export type EvaluationCase = {
   permission_tested: boolean;
   target_rank?: number | null;
   latency_ms?: number;
-  top_titles: string[];
+  top_titles?: string[];
+  status?: "queued" | "running" | "completed" | "failed";
+  duration_ms?: number | null;
+  events?: EvaluationTraceEvent[];
+  model_calls?: EvaluationCaseModelCall[];
+  error?: string | null;
   actual_answer?: string;
   faithfulness?: number;
   answer_relevancy?: number;
   factual_correctness?: number;
   judge_reason?: string;
+};
+
+export type EvaluationTraceEvent = {
+  at?: string;
+  stage: string;
+  status: string;
+  duration_ms?: number;
+  purpose?: string;
+  details?: Record<string, unknown>;
+};
+
+export type EvaluationCaseModelCall = {
+  id: string;
+  stage: string;
+  provider: string;
+  model: string;
+  status: string;
+  latency_ms: number;
+  input_tokens: number | null;
+  output_tokens: number | null;
+  cost: number | null;
+  currency: string | null;
+  error_code?: string | null;
+  created_at: string;
 };
 
 export type EvaluationHistory = {
@@ -63,6 +93,8 @@ export type EvaluationHistory = {
   mode: string;
   total: number;
   passed: number;
+  progress: number;
+  error?: string | null;
   metrics?: {
     recall_at_5: number;
     mrr_at_5: number;
@@ -72,6 +104,11 @@ export type EvaluationHistory = {
     answer_relevancy?: number;
     factual_correctness?: number;
   };
+};
+
+export type EvaluationRunDetail = EvaluationHistory & {
+  cases: EvaluationCase[];
+  results?: EvaluationCase[];
 };
 
 export type EvaluationDatasetCase = {
@@ -106,10 +143,13 @@ export type Evaluation = {
   dataset_versions: { dataset_version: string; case_count: number }[];
   history: EvaluationHistory[];
   last_run?: {
+    id: string;
     dataset_version: string;
     status: string;
     total: number;
     passed: number;
+    progress: number;
+    error?: string | null;
     mode: string;
     created_at: string;
     metrics?: {

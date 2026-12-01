@@ -132,8 +132,8 @@ export function AdminSidebar({
           <b>{user?.display_name || "管理员"}</b>
           <small>管理员</small>
         </div>
-        <button aria-label="退出登录" onClick={onLogout} type="button">
-          ↗
+        <button className="admin-logout-button" onClick={onLogout} type="button">
+          退出登录
         </button>
       </div>
     </aside>

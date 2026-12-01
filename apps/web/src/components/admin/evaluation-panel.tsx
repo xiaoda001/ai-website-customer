@@ -4,6 +4,8 @@ import type {
   DocumentRecord,
   Evaluation,
   EvaluationCase,
+  EvaluationDatasetCase,
+  EvaluationRunDetail,
   EvaluationSection,
 } from "./admin-types";
 import { AdminPagination, usePagination } from "./pagination";
@@ -18,23 +20,38 @@ export function EvaluationPanel({
   busy,
   documents,
   evaluation,
+  activeRun,
   section,
   results,
   onCreateCase,
   onDeleteCase,
   onRun,
+  onViewRun,
 }: {
   busy: boolean;
   documents: DocumentRecord[];
   evaluation: Evaluation | null;
+  activeRun: EvaluationRunDetail | null;
   section: EvaluationSection;
   results: EvaluationCase[];
   onCreateCase: (event: FormEvent<HTMLFormElement>) => Promise<boolean>;
   onDeleteCase: (id: string) => void;
   onRun: (datasetVersion?: string, mode?: "retrieval" | "answer_quality") => void;
+  onViewRun: (runId: string) => void;
 }) {
+  const traceStageNames: Record<string, string> = {
+    case_started: "题目开始", permission_filter: "角色权限过滤", vector_collection: "向量集合检查",
+    query_embedding: "问题向量化", semantic_search: "向量召回", keyword_search: "关键词召回",
+    candidate_revalidation: "PostgreSQL 二次校验", hybrid_fusion: "混合排序", rerank: "重排", retrieval_complete: "检索完成",
+    permission_probe: "权限探测检索", permission_assertion: "权限断言", retrieval_assertion: "目标资料校验",
+    answer_context: "回答上下文", answer_generation: "回答生成", ragas_judging: "Ragas 评分",
+    case_completed: "题目完成", case_failed: "题目失败",
+    embedding: "问题向量化模型", reranker: "Reranker 模型", evaluation_answer: "评测回答模型",
+    evaluation_embedding: "评审向量模型", evaluation_judge: "Ragas 评审模型",
+  };
   const [selectedVersion, setSelectedVersion] = useState("");
   const [createCaseOpen, setCreateCaseOpen] = useState(false);
+  const [viewingAnswer, setViewingAnswer] = useState<EvaluationDatasetCase | null>(null);
   const [newCaseType, setNewCaseType] = useState<"single_hop" | "multi_hop" | "refusal">("single_hop");
   const baselinePagination = usePagination(evaluation?.baseline_cases ?? []);
   const manualCasePagination = usePagination(evaluation?.manual_cases ?? []);
@@ -46,7 +63,11 @@ export function EvaluationPanel({
   const qualityCaseCount = (evaluation?.manual_cases ?? []).filter(
     (item) => item.dataset_version === runVersion && item.expected_answer?.trim(),
   ).length;
-  const lastRun = evaluation?.last_run;
+  const lastRun = activeRun ?? evaluation?.last_run;
+  const runInProgress = evaluation?.last_run?.status === "running";
+  const runPercent = evaluation?.last_run?.total
+    ? Math.round((evaluation.last_run.progress / evaluation.last_run.total) * 100)
+    : 0;
 
   async function submitCase(event: FormEvent<HTMLFormElement>) {
     if (await onCreateCase(event)) setCreateCaseOpen(false);
@@ -73,13 +94,18 @@ export function EvaluationPanel({
         </div>
         <button
           className="button button-outline"
-          disabled={busy || !evaluation?.case_count}
+          disabled={busy || runInProgress || !evaluation?.case_count}
           onClick={() => onRun()}
           type="button"
         >
           运行自动基线
         </button>
       </div>}
+
+      {runInProgress && evaluation?.last_run && <section aria-live="polite" className="eval-progress-panel" role="status">
+        <div><strong>评测正在后台运行</strong><span>{evaluation.last_run.mode === "answer_quality" ? "回答质量评审" : "检索评测"} · 已完成 {evaluation.last_run.progress}/{evaluation.last_run.total} 题（{runPercent}%）</span></div>
+        <progress aria-label="评测进度" max={Math.max(evaluation.last_run.total, 1)} value={evaluation.last_run.progress} />
+      </section>}
 
       {section === "overview" && <section className="admin-panel table-panel">
         <div className="panel-heading">
@@ -125,13 +151,13 @@ export function EvaluationPanel({
                 </option>
               ))}
             </select>
-            <button className="button button-primary" disabled={busy || !versions.some((item) => item.dataset_version === runVersion)}
+            <button className="button button-primary" disabled={busy || runInProgress || !versions.some((item) => item.dataset_version === runVersion)}
               onClick={() => onRun(runVersion, "retrieval")} type="button">
-              {busy ? "评测运行中…" : "检索回归"}
+              {runInProgress ? "评测运行中…" : busy ? "正在启动…" : "检索回归"}
             </button>
-            <button className="button button-outline" disabled={busy || qualityCaseCount === 0}
+            <button className="button button-outline" disabled={busy || runInProgress || qualityCaseCount === 0}
               onClick={() => onRun(runVersion, "answer_quality")} type="button">
-              回答质量评审 · {Math.min(qualityCaseCount, 20)}题{qualityCaseCount > 20 ? ` / 共${qualityCaseCount}题` : ""}
+              {runInProgress ? "评测运行中…" : busy ? "正在启动…" : `回答质量评审 · ${Math.min(qualityCaseCount, 20)}题${qualityCaseCount > 20 ? ` / 共${qualityCaseCount}题` : ""}`}
             </button>
             <button className="button button-primary" onClick={() => setCreateCaseOpen(true)} type="button">
               + 添加题目
@@ -163,7 +189,7 @@ export function EvaluationPanel({
                   <td>{item.query}</td>
                   <td>{roleLabels[item.role] ?? item.role}</td>
                   <td>{item.expected_title}</td>
-                  <td>{item.expected_answer ? <details className="dataset-answer"><summary>查看标准答案 / 拒答要求</summary><p>{item.expected_answer}</p></details> : "未填写"}</td>
+                  <td>{item.expected_answer ? <button className="text-action dataset-answer-trigger" onClick={() => setViewingAnswer(item)} type="button">查看标准答案 / 拒答要求</button> : "未填写"}</td>
                   <td>
                     <button
                       className="delete-action"
@@ -184,6 +210,23 @@ export function EvaluationPanel({
         </div>
         <AdminPagination pagination={manualCasePagination} />
       </section>}
+
+      {section === "datasets" && viewingAnswer && (
+        <div className="trace-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setViewingAnswer(null); }}>
+          <section aria-labelledby="evaluation-answer-modal-title" aria-modal="true" className="trace-modal evaluation-answer-modal" role="dialog">
+            <header className="trace-modal-heading">
+              <div>
+                <h2 id="evaluation-answer-modal-title">{viewingAnswer.case_type === "refusal" ? "标准拒答要求" : "标准答案"}</h2>
+                <p>{viewingAnswer.query}</p>
+              </div>
+              <button aria-label="关闭" className="upload-modal-close" onClick={() => setViewingAnswer(null)} type="button">×</button>
+            </header>
+            <div className="trace-modal-body evaluation-answer-body">
+              <p className="evaluation-answer-text">{viewingAnswer.expected_answer}</p>
+            </div>
+          </section>
+        </div>
+      )}
 
       {section === "datasets" && createCaseOpen && (
         <div className="trace-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) setCreateCaseOpen(false); }}>
@@ -249,12 +292,14 @@ export function EvaluationPanel({
         <section className="admin-panel table-panel">
           <div className="panel-heading">
             <div>
-              <h2>最近一次结果 · {lastRun.dataset_version} · {lastRun.mode === "answer_quality" ? "回答质量评审" : "检索回归"}</h2>
+              <h2>{lastRun.id === evaluation?.last_run?.id ? "最近一次结果" : "历史运行结果"} · {lastRun.dataset_version} · {lastRun.mode === "answer_quality" ? "回答质量评审" : "检索回归"}</h2>
               <p>{new Date(lastRun.created_at).toLocaleString("zh-CN")} · {lastRun.status}</p>
             </div>
-            <b className="eval-score">{lastRun.mode === "answer_quality" ?
+            <div className="eval-run-controls"><b className="eval-score">{lastRun.mode === "answer_quality" ?
               `质量通过 ${Math.round((lastRun.passed / Math.max(lastRun.total, 1)) * 100)}%` :
               `Recall@5 ${Math.round((lastRun.passed / Math.max(lastRun.total, 1)) * 100)}%`}</b>
+              {lastRun.id !== evaluation?.last_run?.id && evaluation?.last_run?.id && <button className="text-action" onClick={() => onViewRun(evaluation.last_run!.id)} type="button">回到最近一次</button>}
+            </div>
           </div>
           <p>
             {lastRun.mode === "answer_quality" ? `达到 0.7 分门槛 ${lastRun.passed}/${lastRun.total} 题；` : ""}
@@ -282,6 +327,7 @@ export function EvaluationPanel({
                   <th>召回</th>
                   <th>权限</th>
                   <th>Top 5 结果</th>
+                  <th>执行链路</th>
                   {lastRun.mode === "answer_quality" && <th>回答与评分</th>}
                 </tr>
               </thead>
@@ -291,7 +337,9 @@ export function EvaluationPanel({
                     <td>{result.query}</td>
                     <td>{result.expected_title}</td>
                     <td>{result.classification}</td>
-                    <td><span className={`pill ${result.retrieved_target ? "ready" : "failed"}`}>{result.retrieved_target ? "命中" : "未命中"}</span></td>
+                    <td><span className={`pill ${result.status && result.status !== "completed" ? "" : result.retrieved_target ? "ready" : "failed"}`}>
+                      {result.status === "queued" ? "待运行" : result.status === "running" ? "运行中" : result.status === "failed" ? "失败" : result.retrieved_target ? "命中" : "未命中"}
+                    </span></td>
                     <td>
                       {result.permission_tested ? (
                         <span className={`pill ${result.permission_pass ? "ready" : "failed"}`}>
@@ -299,10 +347,41 @@ export function EvaluationPanel({
                         </span>
                       ) : "—"}
                     </td>
-                    <td>{result.top_titles.join("、") || "无"}</td>
+                    <td>{result.top_titles?.join("、") || (result.status === "running" ? "检索中…" : "无")}</td>
+                    <td>
+                      <details className="evaluation-trace-details">
+                        <summary>{result.status === "running" ? "查看进行中的步骤" : result.status === "failed" ? "查看失败路径" : "查看完整路径"}</summary>
+                        {result.error && <p className="trace-call-error-detail">失败：{result.error}</p>}
+                        <ol className="evaluation-trace-list">
+                          {(result.events ?? []).map((event, eventIndex) => (
+                            <li key={`${event.stage}-${eventIndex}`}>
+                              <div className="evaluation-trace-event-heading">
+                                <strong>{traceStageNames[event.stage] ?? event.stage}</strong>
+                                <span>{event.status === "completed" ? "完成" : event.status === "running" ? "进行中" : event.status === "failed" ? "失败" : event.status}</span>
+                                {event.duration_ms != null && <small>{event.duration_ms} ms</small>}
+                              </div>
+                              {event.purpose && <small>{event.purpose === "primary_search" ? "主检索" : "权限探测"}</small>}
+                              {event.details && Object.keys(event.details).length > 0 && <pre>{JSON.stringify(event.details, null, 2)}</pre>}
+                            </li>
+                          ))}
+                        </ol>
+                        {(result.model_calls ?? []).length > 0 && <div className="evaluation-trace-calls">
+                          <strong>该题的模型调用</strong>
+                          {result.model_calls?.map((call) => (
+                            <div key={call.id}>
+                              <span>{traceStageNames[call.stage] ?? call.stage} · {call.provider}/{call.model}</span>
+                              <span>{call.status === "completed" ? "完成" : "失败"} · {call.latency_ms} ms · 输入 {call.input_tokens ?? "—"} / 输出 {call.output_tokens ?? "—"} Token{call.cost == null ? "" : ` · ${call.currency ?? ""} ${call.cost}`}</span>
+                              {call.error_code && <span>错误：{call.error_code}</span>}
+                            </div>
+                          ))}
+                        </div>}
+                      </details>
+                    </td>
                     {lastRun.mode === "answer_quality" && <td>
+                      {result.status && result.status !== "completed" ? <span>{result.status === "failed" ? "本题评审失败" : "等待评分"}</span> : <>
                       <div>Faithfulness {Math.round((result.faithfulness ?? 0) * 100)}% · Relevancy {Math.round((result.answer_relevancy ?? 0) * 100)}% · Factual Correctness {Math.round((result.factual_correctness ?? 0) * 100)}%</div>
                       <details><summary>查看回答 / 评分说明</summary><p>{result.actual_answer}</p><p>{result.judge_reason}</p></details>
+                      </>}
                     </td>}
                   </tr>
                 ))}
@@ -317,14 +396,14 @@ export function EvaluationPanel({
         <div className="panel-heading"><h2>评测运行历史</h2></div>
         <div className="table-scroll">
           <table>
-            <thead><tr><th>时间</th><th>数据集版本</th><th>类型</th><th>状态</th><th>通过</th><th>Recall@5</th><th>MRR@5</th><th>nDCG@5</th><th>Faithfulness</th><th>Relevancy</th><th>Factual Correctness</th></tr></thead>
+            <thead><tr><th>时间</th><th>数据集版本</th><th>类型</th><th>状态</th><th>通过</th><th>Recall@5</th><th>MRR@5</th><th>nDCG@5</th><th>Faithfulness</th><th>Relevancy</th><th>Factual Correctness</th><th>链路</th></tr></thead>
             <tbody>
               {historyPagination.items.map((run) => (
                 <tr key={run.id}>
                   <td>{new Date(run.created_at).toLocaleString("zh-CN")}</td>
                   <td>{run.dataset_version}</td>
                   <td>{run.mode === "answer_quality" ? "回答质量" : "检索"}</td>
-                  <td>{run.status}</td>
+                  <td>{run.status === "running" ? `运行中 ${run.progress}/${run.total}` : run.status}</td>
                   <td>{run.passed}/{run.total}</td>
                   <td>{run.metrics ? `${(run.metrics.recall_at_5 * 100).toFixed(1)}%` : "—"}</td>
                   <td>{run.metrics ? `${(run.metrics.mrr_at_5 * 100).toFixed(1)}%` : "—"}</td>
@@ -332,6 +411,7 @@ export function EvaluationPanel({
                   <td>{run.metrics?.faithfulness != null ? `${(run.metrics.faithfulness * 100).toFixed(1)}%` : "—"}</td>
                   <td>{run.metrics?.answer_relevancy != null ? `${(run.metrics.answer_relevancy * 100).toFixed(1)}%` : "—"}</td>
                   <td>{run.metrics?.factual_correctness != null ? `${(run.metrics.factual_correctness * 100).toFixed(1)}%` : "—"}</td>
+                  <td><button className="text-action" disabled={busy} onClick={() => onViewRun(run.id)} type="button">查看逐题链路</button></td>
                 </tr>
               ))}
             </tbody>

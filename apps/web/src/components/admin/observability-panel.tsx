@@ -244,11 +244,12 @@ export function ObservabilityPanel({
         <div className="panel-heading"><div><h2>最近模型调用</h2><p>用量来源分为供应商返回、估算和缺失。</p></div></div>
         <div className="table-scroll">
           <table>
-            <thead><tr><th>时间</th><th>阶段</th><th>供应商 / 模型</th><th>状态</th><th>用量来源</th><th>Token</th><th>耗时</th></tr></thead>
+            <thead><tr><th>时间</th><th>环境</th><th>阶段</th><th>供应商 / 模型</th><th>状态</th><th>用量来源</th><th>Token</th><th>耗时</th></tr></thead>
             <tbody>
               {callPagination.items.map((call) => (
                 <tr key={call.id}>
                   <td>{new Date(call.created_at).toLocaleString("zh-CN")}</td>
+                  <td>{call.environment === "evaluation" ? "离线评测" : "在线请求"}</td>
                   <td>{stageNames[call.stage] ?? call.stage}</td><td>{call.provider}<small>{call.model}</small></td>
                   <td><span className={`pill ${call.status === "completed" ? "ready" : "failed"}`}>{call.status === "completed" ? "完成" : "失败"}</span></td>
                   <td>{usageSource(call)}</td>

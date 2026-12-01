@@ -34,6 +34,9 @@ export default function AdminPage() {
         <Link className="admin-top-official" href="/" target="_blank">
           查看官网 ↗
         </Link>
+        <button className="admin-mobile-logout" onClick={() => void dashboard.logout()} type="button">
+          退出登录
+        </button>
       </header>
       <AdminSidebar
         onLogout={() => void dashboard.logout()}
@@ -122,11 +125,13 @@ export default function AdminPage() {
             <EvaluationPanel
               busy={dashboard.busy}
               evaluation={dashboard.evaluation}
+              activeRun={dashboard.evaluationRunView}
               section={dashboard.evaluationSection}
               documents={dashboard.docs}
               onCreateCase={dashboard.createEvaluationCase}
               onDeleteCase={(id) => void dashboard.deleteEvaluationCase(id)}
               onRun={(version, mode) => void dashboard.runEval(version, mode)}
+              onViewRun={(runId) => void dashboard.viewEvaluationRun(runId)}
               results={dashboard.evaluationResults}
             />
           )}

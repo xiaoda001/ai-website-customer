@@ -10,6 +10,7 @@ import type {
   DocumentRecord,
   Evaluation,
   EvaluationCase,
+  EvaluationRunDetail,
   CostsOverview,
   Handoff,
   Observability,
@@ -33,6 +34,7 @@ export function useAdminDashboard() {
   const [evaluationResults, setEvaluationResults] = useState<EvaluationCase[]>(
     [],
   );
+  const [evaluationRunView, setEvaluationRunView] = useState<EvaluationRunDetail | null>(null);
   const [observability, setObservability] = useState<Observability | null>(
     null,
   );
@@ -82,6 +84,9 @@ export function useAdminDashboard() {
           request("/api/admin/observability"),
           request("/api/admin/costs?days=30"),
         ]);
+      const latestRun = evaluationData.last_run?.id
+        ? await request(`/api/admin/evaluations/runs/${evaluationData.last_run.id}`).catch(() => null)
+        : null;
 
       setDocs(documents.documents);
       setWatchedDocumentIds((current) => {
@@ -92,7 +97,8 @@ export function useAdminDashboard() {
       });
       setUsers(staff.users);
       setEvaluation(evaluationData);
-      setEvaluationResults(evaluationData.last_run?.results ?? []);
+      setEvaluationRunView(latestRun ? latestRun as EvaluationRunDetail : null);
+      setEvaluationResults(latestRun?.cases?.length ? latestRun.cases : evaluationData.last_run?.results ?? []);
       setHandoffs(handoffData.handoffs);
       setObservability(observabilityData);
       setCosts(costsData);
@@ -106,6 +112,45 @@ export function useAdminDashboard() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
   }, [load]);
+
+  useEffect(() => {
+    const runId = evaluation?.last_run?.id;
+    if (!runId || evaluation?.last_run?.status !== "running") return;
+    let stopped = false;
+    let polling = false;
+    const refreshRun = async () => {
+      if (polling) return;
+      polling = true;
+      try {
+        const run = await request(`/api/admin/evaluations/runs/${runId}`);
+        if (stopped) return;
+        setEvaluation((current) => current ? {
+          ...current,
+          last_run: run,
+          history: current.history.map((item) => item.id === run.id ? { ...item, ...run } : item),
+        } : current);
+        setEvaluationRunView((current) => current?.id === run.id ? run as EvaluationRunDetail : current);
+        setEvaluationResults(run.cases?.length ? run.cases : run.results ?? []);
+        if (run.status === "completed") {
+          setNotice(run.mode === "answer_quality"
+            ? `回答质量评审完成：Faithfulness ${((run.metrics?.faithfulness ?? 0) * 100).toFixed(1)}%，Answer Relevancy ${((run.metrics?.answer_relevancy ?? 0) * 100).toFixed(1)}%`
+            : `评测完成：${run.passed}/${run.total} 条检索命中，Recall@5 ${((run.metrics?.recall_at_5 ?? 0) * 100).toFixed(1)}%`);
+        } else if (run.status === "failed") {
+          setNotice(`评测失败：${run.error || "请查看模型调用观测记录"}`);
+        }
+      } catch (error) {
+        if (!stopped) setNotice(error instanceof Error ? error.message : "读取评测进度失败");
+      } finally {
+        polling = false;
+      }
+    };
+    const timer = window.setInterval(() => void refreshRun(), 1000);
+    void refreshRun();
+    return () => {
+      stopped = true;
+      window.clearInterval(timer);
+    };
+  }, [evaluation?.last_run?.id, evaluation?.last_run?.status, request]);
 
   useEffect(() => {
     if (watchedDocumentIds.length === 0) return;
@@ -283,23 +328,54 @@ export function useAdminDashboard() {
     setBusy(true);
     setNotice("");
     try {
-      const result = await request("/api/admin/evaluations/run", {
+      const run = await request("/api/admin/evaluations/run", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ dataset_version: datasetVersion || null, mode }),
       });
-      setEvaluationResults(result.results ?? []);
-      const permissionText = result.permission_total
-        ? `，权限隔离 ${result.permission_passed}/${result.permission_total} 条通过`
-        : "";
-      setNotice(
-        mode === "answer_quality"
-          ? `回答质量评审完成：Faithfulness ${(result.faithfulness * 100).toFixed(1)}%，Answer Relevancy ${(result.answer_relevancy * 100).toFixed(1)}%`
-          : `评测完成：${result.passed}/${result.total} 条检索命中，Recall@5 ${(result.recall_at_5 * 100).toFixed(1)}%${permissionText}`,
-      );
-      await load();
+      setEvaluationResults([]);
+      setNotice("评测已启动，正在后台运行；进度会自动更新");
+      const startedAt = new Date().toISOString();
+      setEvaluation((current) => current ? {
+        ...current,
+        last_run: {
+          ...run,
+          created_at: startedAt,
+          passed: 0,
+          results: [],
+        },
+        history: [
+          {
+            ...run,
+            created_at: startedAt,
+            passed: 0,
+          },
+          ...current.history.filter((item) => item.id !== run.id),
+        ].slice(0, 20),
+      } : current);
+      setEvaluationRunView({
+        ...run,
+        created_at: startedAt,
+        passed: 0,
+        cases: [],
+        results: [],
+      } as EvaluationRunDetail);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "评测失败");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function viewEvaluationRun(runId: string) {
+    setBusy(true);
+    try {
+      const run = await request(`/api/admin/evaluations/runs/${runId}`);
+      setEvaluationRunView(run as EvaluationRunDetail);
+      setEvaluationResults(run.cases?.length ? run.cases : run.results ?? []);
+      setEvaluationSection("overview");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "读取评测链路失败");
     } finally {
       setBusy(false);
     }
@@ -477,8 +553,13 @@ export function useAdminDashboard() {
   }
 
   async function logout() {
-    await request("/api/auth/logout", { method: "POST" });
-    router.push("/");
+    try {
+      await request("/api/auth/logout", { method: "POST" });
+      router.replace("/login");
+      router.refresh();
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "退出登录失败，请重试");
+    }
   }
 
   async function getTraceDetail(id: string): Promise<TraceDetail> {
@@ -499,6 +580,7 @@ export function useAdminDashboard() {
     deleteEvaluationCase,
     docs,
     evaluation,
+    evaluationRunView,
     evaluationSection,
     evaluationResults,
     getTraceDetail,
@@ -515,6 +597,7 @@ export function useAdminDashboard() {
     retryDocument,
     resolveHandoff,
     runEval,
+    viewEvaluationRun,
     savePricing,
     setNotice,
     setCostSection,
