@@ -112,6 +112,12 @@ docker compose -f compose.app.yaml down
 
 资料密级在向量检索过滤条件中应用。登录态使用 HttpOnly Cookie 和服务端会话表；账号角色变更/停用会撤销该账号的现有会话。
 
-## 持续集成
+## 提交前检查
 
-`.github/workflows/ci.yml` 在 push 和 pull request 时检查 Python 语法、TypeScript 类型和 Web ESLint。自动化行为测试、API/数据库集成测试和安全扫描尚未配置。
+提交前会在本机检查 Python 语法、TypeScript 类型和 Web ESLint。首次克隆后，在项目根目录运行一次：
+
+```powershell
+git config core.hooksPath .githooks
+```
+
+之后每次 `git commit` 都会自动执行这些检查；任一检查失败时，提交会被阻止。需要先安装项目依赖，并确保 `uv` 和 `pnpm` 可在终端中使用。

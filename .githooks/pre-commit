@@ -1,0 +1,16 @@
+#!/bin/sh
+set -eu
+
+repo_root="$(git rev-parse --show-toplevel)"
+cd "$repo_root"
+
+echo "Checking Python syntax..."
+(cd services/api && uv run --frozen python -m compileall -q app)
+
+echo "Checking TypeScript..."
+pnpm --dir apps/web exec tsc --noEmit
+
+echo "Running ESLint..."
+pnpm --dir apps/web lint
+
+echo "All pre-commit checks passed."
