@@ -34,9 +34,6 @@ export default function AdminPage() {
         <Link className="admin-top-official" href="/" target="_blank">
           查看官网 ↗
         </Link>
-        <button className="admin-mobile-logout" onClick={() => void dashboard.logout()} type="button">
-          退出登录
-        </button>
       </header>
       <AdminSidebar
         onLogout={() => void dashboard.logout()}

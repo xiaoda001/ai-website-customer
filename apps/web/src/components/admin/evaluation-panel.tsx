@@ -7,6 +7,7 @@ import type {
   EvaluationDatasetCase,
   EvaluationRunDetail,
   EvaluationSection,
+  EvaluationTraceEvent,
 } from "./admin-types";
 import { AdminPagination, usePagination } from "./pagination";
 
@@ -15,6 +16,38 @@ const roleLabels: Record<string, string> = {
   supervisor: "客服主管",
   admin: "管理员",
 };
+
+function formatMetricPercent(value: number | null | undefined) {
+  return typeof value === "number" && Number.isFinite(value)
+    ? `${(value * 100).toFixed(1)}%`
+    : "—";
+}
+
+function formatRunStatus(status: string | undefined, passed?: boolean) {
+  if (status === "failed") return "失败";
+  if (status === "completed") return passed === undefined ? "已完成" : passed ? "通过" : "未通过";
+  if (status === "running") return "运行中";
+  if (status === "queued") return "待运行";
+  if (status === undefined) return passed === undefined ? "—" : passed ? "通过" : "未通过";
+  return status;
+}
+
+function groupTraceEvents(events: EvaluationTraceEvent[] = []) {
+  const steps: { stage: string; purpose?: string; input?: EvaluationTraceEvent; output?: EvaluationTraceEvent }[] = [];
+  for (const event of events) {
+    const isInput = event.status === "running";
+    const step = isInput
+      ? undefined
+      : [...steps].reverse().find((item) => item.stage === event.stage && item.purpose === event.purpose && item.input && !item.output);
+    if (step) step.output = event;
+    else steps.push({ stage: event.stage, purpose: event.purpose, ...(isInput ? { input: event } : { output: event }) });
+  }
+  return steps;
+}
+
+function traceDetails(event?: EvaluationTraceEvent) {
+  return event?.details && Object.keys(event.details).length > 0 ? JSON.stringify(event.details, null, 2) : "此步骤没有单独记录数据";
+}
 
 export function EvaluationPanel({
   busy,
@@ -52,6 +85,7 @@ export function EvaluationPanel({
   const [selectedVersion, setSelectedVersion] = useState("");
   const [createCaseOpen, setCreateCaseOpen] = useState(false);
   const [viewingAnswer, setViewingAnswer] = useState<EvaluationDatasetCase | null>(null);
+  const [viewingRunId, setViewingRunId] = useState<string | null>(null);
   const [newCaseType, setNewCaseType] = useState<"single_hop" | "multi_hop" | "refusal">("single_hop");
   const baselinePagination = usePagination(evaluation?.baseline_cases ?? []);
   const manualCasePagination = usePagination(evaluation?.manual_cases ?? []);
@@ -395,7 +429,7 @@ export function EvaluationPanel({
       {section === "history" && <section className="admin-panel table-panel">
         <div className="panel-heading"><h2>评测运行历史</h2></div>
         <div className="table-scroll">
-          <table>
+          <table className="evaluation-history-table">
             <thead><tr><th>时间</th><th>数据集版本</th><th>类型</th><th>状态</th><th>通过</th><th>Recall@5</th><th>MRR@5</th><th>nDCG@5</th><th>Faithfulness</th><th>Relevancy</th><th>Factual Correctness</th><th>链路</th></tr></thead>
             <tbody>
               {historyPagination.items.map((run) => (
@@ -405,13 +439,13 @@ export function EvaluationPanel({
                   <td>{run.mode === "answer_quality" ? "回答质量" : "检索"}</td>
                   <td>{run.status === "running" ? `运行中 ${run.progress}/${run.total}` : run.status}</td>
                   <td>{run.passed}/{run.total}</td>
-                  <td>{run.metrics ? `${(run.metrics.recall_at_5 * 100).toFixed(1)}%` : "—"}</td>
-                  <td>{run.metrics ? `${(run.metrics.mrr_at_5 * 100).toFixed(1)}%` : "—"}</td>
-                  <td>{run.metrics ? `${(run.metrics.ndcg_at_5 * 100).toFixed(1)}%` : "—"}</td>
-                  <td>{run.metrics?.faithfulness != null ? `${(run.metrics.faithfulness * 100).toFixed(1)}%` : "—"}</td>
-                  <td>{run.metrics?.answer_relevancy != null ? `${(run.metrics.answer_relevancy * 100).toFixed(1)}%` : "—"}</td>
-                  <td>{run.metrics?.factual_correctness != null ? `${(run.metrics.factual_correctness * 100).toFixed(1)}%` : "—"}</td>
-                  <td><button className="text-action" disabled={busy} onClick={() => onViewRun(run.id)} type="button">查看逐题链路</button></td>
+                  <td>{formatMetricPercent(run.metrics?.recall_at_5)}</td>
+                  <td>{formatMetricPercent(run.metrics?.mrr_at_5)}</td>
+                  <td>{formatMetricPercent(run.metrics?.ndcg_at_5)}</td>
+                  <td>{formatMetricPercent(run.metrics?.faithfulness)}</td>
+                  <td>{formatMetricPercent(run.metrics?.answer_relevancy)}</td>
+                  <td>{formatMetricPercent(run.metrics?.factual_correctness)}</td>
+                  <td><button className="text-action" disabled={busy} onClick={() => { setViewingRunId(run.id); onViewRun(run.id); }} type="button">查看</button></td>
                 </tr>
               ))}
             </tbody>
@@ -420,6 +454,58 @@ export function EvaluationPanel({
         </div>
         <AdminPagination pagination={historyPagination} />
       </section>}
+      {section === "history" && viewingRunId && (
+        <div className="trace-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setViewingRunId(null); }}>
+          <section aria-labelledby="evaluation-run-modal-title" aria-modal="true" className="trace-modal evaluation-run-modal" role="dialog">
+            <header className="trace-modal-heading">
+              <div>
+                <h2 id="evaluation-run-modal-title">评测运行详情</h2>
+                {activeRun?.id === viewingRunId && <p>{new Date(activeRun.created_at).toLocaleString("zh-CN")} · {activeRun.dataset_version} · {activeRun.mode === "answer_quality" ? "回答质量评审" : "检索评测"}</p>}
+              </div>
+              <button aria-label="关闭" className="upload-modal-close" onClick={() => setViewingRunId(null)} type="button">×</button>
+            </header>
+            <div className="trace-modal-body">
+              {activeRun?.id !== viewingRunId ? <div className="empty-state">正在加载运行详情…</div> : <>
+                <div className="evaluation-run-summary">
+                  <div className={activeRun.status === "failed" ? "is-failed" : ""}><strong>{formatRunStatus(activeRun.status)}</strong><span>状态</span></div>
+                  <div><strong>{activeRun.passed}/{activeRun.total}</strong><span>通过</span></div>
+                  <div><strong>{formatMetricPercent(activeRun.metrics?.recall_at_5)}</strong><span>Recall@5</span></div>
+                  <div><strong>{formatMetricPercent(activeRun.metrics?.mrr_at_5)}</strong><span>MRR@5</span></div>
+                  <div><strong>{formatMetricPercent(activeRun.metrics?.ndcg_at_5)}</strong><span>nDCG@5</span></div>
+                  {activeRun.mode === "answer_quality" && <>
+                    <div><strong>{formatMetricPercent(activeRun.metrics?.faithfulness)}</strong><span>Faithfulness</span></div>
+                    <div><strong>{formatMetricPercent(activeRun.metrics?.answer_relevancy)}</strong><span>Relevancy</span></div>
+                    <div><strong>{formatMetricPercent(activeRun.metrics?.factual_correctness)}</strong><span>Factual Correctness</span></div>
+                  </>}
+                </div>
+                {activeRun.error && !(activeRun.cases ?? activeRun.results ?? []).some((item) => item.error) && <p className="evaluation-run-error" role="alert">{activeRun.error}</p>}
+                {(activeRun.cases?.length ? activeRun.cases : activeRun.results ?? []).map((result, index) => (
+                  <section className="trace-detail-section evaluation-run-case" key={result.id ?? `${result.query}-${index}`}>
+                    <header className="evaluation-run-case-heading"><span>题目 {index + 1}</span><h3>{result.query}</h3><b className={`evaluation-run-case-status ${result.status === "failed" || (result.status !== "running" && result.status !== "queued" && !result.passed) ? "is-failed" : "is-completed"}`}>{formatRunStatus(result.status, result.passed)}</b></header>
+                    <div className="evaluation-run-case-meta">
+                      <span><b>目标资料</b>{result.expected_title || "—"}</span>
+                      <span><b>召回</b>{result.retrieved_target ? "命中" : "未命中"}</span>
+                      <span><b>权限检查</b>{result.permission_tested ? result.permission_pass ? "通过" : "未通过" : "未检查"}</span>
+                      <span><b>Top 结果</b>{result.top_titles?.join("、") || "无"}</span>
+                    </div>
+                    {result.error && <p className="evaluation-run-error" role="alert">{result.error}</p>}
+                    {result.actual_answer && <p className="trace-detail-text"><b>回答：</b>{result.actual_answer}</p>}
+                    {result.judge_reason && <p className="trace-detail-text"><b>评分说明：</b>{result.judge_reason}</p>}
+                    {(result.events?.length ?? 0) > 0 && <details className="evaluation-trace-details" open><summary>完整执行链路（{groupTraceEvents(result.events).length} 步）</summary><ol className="evaluation-trace-list">
+                      {groupTraceEvents(result.events).map((step, stepIndex) => <li key={`${step.stage}-${step.purpose ?? ""}-${stepIndex}`}>
+                        <div className="evaluation-trace-event-heading"><strong>{stepIndex + 1}. {traceStageNames[step.stage] ?? step.stage}</strong><span>{step.output?.status === "failed" ? "失败" : step.output?.status === "completed" ? "完成" : "进行中"}</span>{step.output?.duration_ms != null && <small>{step.output.duration_ms} ms</small>}</div>
+                        {step.purpose && <small>{step.purpose === "primary_search" ? "主检索" : "权限探测"}</small>}
+                        <div className="evaluation-trace-io"><div><b>输入</b><pre>{traceDetails(step.input)}</pre></div><div><b>输出</b><pre>{traceDetails(step.output)}</pre></div></div>
+                      </li>)}
+                    </ol></details>}
+                  </section>
+                ))}
+                {(activeRun.cases?.length ?? activeRun.results?.length ?? 0) === 0 && <div className="empty-state">这次运行没有可展示的题目结果。</div>}
+              </>}
+            </div>
+          </section>
+        </div>
+      )}
     </>
   );
 }

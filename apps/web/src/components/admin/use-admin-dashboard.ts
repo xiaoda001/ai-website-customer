@@ -373,7 +373,6 @@ export function useAdminDashboard() {
       const run = await request(`/api/admin/evaluations/runs/${runId}`);
       setEvaluationRunView(run as EvaluationRunDetail);
       setEvaluationResults(run.cases?.length ? run.cases : run.results ?? []);
-      setEvaluationSection("overview");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "读取评测链路失败");
     } finally {
